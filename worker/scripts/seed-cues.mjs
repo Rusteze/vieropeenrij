@@ -161,7 +161,7 @@ ON CONFLICT(cue_id, response_norm) DO UPDATE SET
 
   const execute = (command) => {
     execSync(
-      `npx wrangler d1 execute vier_op_een_rij_db --local --command "${command.replace(/"/g, '\\"')}"`,
+      `npx wrangler d1 execute vier_op_een_rij_db --local --config wrangler.api.toml --command "${command.replace(/"/g, '\\"')}"`,
       { stdio: "pipe" },
     );
   };

@@ -88,7 +88,7 @@ Lage entropy + hoge top_share => makkelijker.
 
 ## Beveiliging (zonder extra stappen voor spelers)
 
-- **CORS**: geen wildcard; alleen origins uit `ALLOWED_ORIGINS` in `wrangler.toml` (voeg je productie-URL toe).
+- **CORS**: geen wildcard; alleen origins uit `ALLOWED_ORIGINS` in `wrangler.api.toml` (voeg je productie-URL toe).
 - **API**: security headers (`nosniff`, geen framing, enz.), maximale JSON-bodygrootte, `user_id` moet een geldige **UUID** zijn.
 - **Invoer**: besturingstekens en `<`/`>` worden server-side gestript; SQL via prepared statements.
 - **Frontend**: basis security headers via `next.config.ts`; React rendert tekst escaped (geen `dangerouslySetInnerHTML` op spelersinvoer).
@@ -105,21 +105,22 @@ Volledige content-moderatie of accounts zijn bewust niet ingebouwd (anders krijg
    - **`NEXT_PUBLIC_API_BASE_URL`** — publieke URL van de Worker (verplicht in productie; zonder deze waarde faalt de client bij API-calls).
    - **`NEXT_PUBLIC_SITE_URL`** — canonieke site-URL (`https://…`) voor metadata, sitemap en robots.
    - **`NEXT_PUBLIC_CONTACT_EMAIL`** (optioneel) — wordt op de privacypagina als contact voor privacyvragen getoond.
-2. Build: `npm run build` en start met `npm run start`, of gebruik het platform-commando (`vercel build` / `output: standalone`).
+2. **Alles op Cloudflare**: build/deploy met OpenNext — `npm run deploy` (gebruikt `wrangler.jsonc`). Lokaal testen: `npm run preview`.  
+   Alleen Node-hosting: `npm run build` en `npm run start`.
 3. Kwaliteit: `npm run lint` en `npm test` vóór release.
 
 ### API (Cloudflare Worker + D1)
 
-1. Maak een D1-database in het Cloudflare-dashboard (of `wrangler d1 create vier_op_een_rij_db`) en zet **`database_id`** in `wrangler.toml` op de echte UUID (lokaal mag `local-dev-id` blijven voor Miniflare).
+1. Maak een D1-database in het Cloudflare-dashboard (of `wrangler d1 create vier_op_een_rij_db`) en zet **`database_id`** in **`wrangler.api.toml`** op de echte UUID.
 2. Migraties op remote: `npm run d1:migrate:remote`.
 3. **Data**: vul `cue_aggregates` / `cues` op productie (bijv. export vanuit lokaal na `d1:rebuild:from-csv:local`, of aangepaste import). Het script `d1:rebuild:from-csv:local` is alleen voor de lokale sqlite-file.
-4. **`ALLOWED_ORIGINS`** in `wrangler.toml` (of `[env.*.vars]`): voeg exacte `https://`-origins van je Next-site toe, komma-gescheiden.
-5. Deploy: `npm run worker:deploy`.
+4. **`ALLOWED_ORIGINS`** in **`wrangler.api.toml`**: voeg exacte `https://`-origins van je Next-site (OpenNext-worker) toe, komma-gescheiden.
+5. API deployen: `npm run worker:deploy`. Next (OpenNext): `npm run deploy` (zie `docs/DEPLOY-GITHUB-CLOUDFLARE.md`).
 6. Controleer dat `NEXT_PUBLIC_API_BASE_URL` op de frontend exact overeenkomt met de Worker-URL (inclusief `https`, geen trailing slash).
 
 ### Checklist
 
 - [ ] `NEXT_PUBLIC_API_BASE_URL` en `NEXT_PUBLIC_SITE_URL` gezet op hosting
-- [ ] Worker-`database_id` en D1-data aanwezig op remote
+- [ ] `wrangler.api.toml`: `database_id` en D1-data aanwezig op remote
 - [ ] `ALLOWED_ORIGINS` bevat productie-frontend-URL(s)
 - [ ] `npm run lint`, `npm test`, `npm run build` slagen

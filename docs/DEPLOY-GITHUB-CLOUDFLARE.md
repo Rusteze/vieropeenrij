@@ -1,189 +1,153 @@
-# Deploy: GitHub + Cloudflare (stap voor stap)
+# Deploy: GitHub + alles op Cloudflare
 
-Je project heeft **twee onderdelen**:
+Je project heeft **twee Cloudflare Workers** + **één D1-database**:
 
-| Onderdeel | Wat het is | Waar het draait |
-|-----------|------------|-----------------|
-| **API** | Cloudflare Worker + D1 (`worker/`, `wrangler.toml`) | Workers + D1 |
-| **Frontend** | Next.js (`src/`) | Zie keuze hieronder |
+| Onderdeel | Config-bestand | Deploy-commando |
+|-----------|----------------|-----------------|
+| **Next.js** (OpenNext) | `wrangler.jsonc` | `npm run deploy` of `npm run cf:deploy` |
+| **REST API** + **D1** | `wrangler.api.toml` | `npm run worker:deploy` |
+
+Lokaal draait de API met `npm run worker:dev` (poort 8787). De Next-app: `npm run dev` (zoals voorheen).
 
 ---
 
 ## Deel 1 — Code op GitHub
 
-### 1.1 Eén repo voor het hele project
-
-In de map `vieropeenrij` (niet je home directory) hoort **één** Git-repository te staan. Controleer:
-
 ```bash
 cd /path/to/vieropeenrij
-git status
-```
-
-### 1.2 Bestanden committen
-
-```bash
 git add -A
-git status   # controleer dat .env / .env.local niet bij zitten; .env.example wel
-git commit -m "Initial commit: Vier-op-een-rij"
+git status   # geen .env / .dev.vars; wel .env.example
+git commit -m "..."
+git push origin main
 ```
-
-### 1.3 Repository op GitHub aanmaken
-
-1. Ga naar [github.com/new](https://github.com/new).
-2. Naam kiezen (bijv. `vieropeenrij`).
-3. **Public** of **Private**.
-4. **Geen** README, .gitignore of licentie toevoegen (die heb je al lokaal).
-5. **Create repository**.
-
-### 1.4 Remote toevoegen en pushen
-
-Vervang `JOUW-GITHUB` en `REPO-NAAM`:
-
-```bash
-git remote add origin https://github.com/JOUW-GITHUB/REPO-NAAM.git
-git branch -M main
-git push -u origin main
-```
-
-Daarna staat je code op GitHub.
 
 ---
 
-## Deel 2 — Cloudflare: account en CLI
-
-### 2.1 Account
-
-1. Maak of log in op [dash.cloudflare.com](https://dash.cloudflare.com).
-2. Workers & Pages is beschikbaar op het gratis plan (met limieten).
-
-### 2.2 Wrangler inloggen (op je laptop)
+## Deel 2 — Cloudflare CLI
 
 ```bash
-cd /path/to/vieropeenrij
 npx wrangler login
 ```
 
-Browser opent; autorisatie accepteren.
+---
 
-### 2.3 D1-database aanmaken (productie)
+## Deel 3 — D1 + API-worker
+
+### 3.1 Database (eenmalig)
 
 ```bash
 npx wrangler d1 create vier_op_een_rij_db
 ```
 
-In de output staat een **database_id** (UUID). Die heb je zo nodig.
+Zet de **`database_id`** in **`wrangler.api.toml`** (veld `database_id`).
 
-### 2.4 `wrangler.toml` bijwerken
-
-Open `wrangler.toml` en zet:
-
-```toml
-database_id = "JE-ECHTE-UUID-HIER"
-```
-
-Laat `database_name` en `binding` gelijk aan wat nu staat (`vier_op_een_rij_db` / `DB`).
-
-### 2.5 Migraties op remote D1
+### 3.2 Migraties (remote)
 
 ```bash
 npm run d1:migrate:remote
 ```
 
-### 2.6 Dataset op productie-D1
+### 3.3 Data op productie-D1
 
-Het script `d1:rebuild:from-csv:local` vult alleen de **lokale** SQLite. Voor productie heb je één van deze opties:
+`d1:rebuild:from-csv:local` vult alleen **lokale** Miniflare-SQLite. Voor productie: import/export of script tegen **remote** D1 ([D1 import/export](https://developers.cloudflare.com/d1/best-practices/import-export/)).
 
-- **Handmatig**: data exporteren van lokaal (Wrangler `d1 export`) en importeren op remote, of
-- Een **eenmalige** SQL/script-run tegen de remote D1 (zie [D1 import](https://developers.cloudflare.com/d1/best-practices/import-export/)).
+### 3.4 CORS (`ALLOWED_ORIGINS`)
 
-Zonder `cues` / `cue_aggregates` werkt het spel niet.
-
-### 2.7 CORS (`ALLOWED_ORIGINS`)
-
-Als je frontend op `https://jouw-site.pages.dev` of een eigen domein draait, moet die exact in `wrangler.toml` onder `[vars]`:
+In **`wrangler.api.toml`** onder `[vars]` alle exacte origins van je **Next-worker** (nadat die live staat), bijvoorbeeld:
 
 ```toml
-ALLOWED_ORIGINS = "https://jouw-domein.nl,https://jouw-project.pages.dev"
+ALLOWED_ORIGINS = "https://vieropeenrij.<jouw-subdomain>.workers.dev,https://jouw-domein.nl"
 ```
 
-Geen wildcard; `https` precies zoals in de browser.
+Geen wildcard; `https` exact zoals de browser.
 
-### 2.8 Worker deployen (API)
+### 3.5 API deployen
 
 ```bash
 npm run worker:deploy
 ```
 
-Noteer de **Worker-URL** (bijv. `https://vier-op-een-rij-api.<subdomain>.workers.dev`).
+Noteer de **API-URL** (bijv. `https://vier-op-een-rij-api.<subdomain>.workers.dev`).
 
 ---
 
-## Deel 3 — Frontend (Next.js): twee realistische opties
+## Deel 4 — Next.js (OpenNext) deployen
 
-### Optie A — Alles bij Cloudflare (Next.js op Workers via OpenNext)
+### 4.1 Omgevingsvariabelen (build + runtime)
 
-Geschikt als je **één** platform wilt. Vereist extra setup: `@opennextjs/cloudflare` en een **aparte** Wrangler-config voor de Next-app (je API gebruikt al `wrangler.toml`).
+Zet vóór `npm run deploy` (lokaal in `.env.production` of in het Cloudflare-build-dashboard):
 
-1. Lees: [OpenNext Cloudflare – Get Started](https://opennext.js.org/cloudflare/get-started).
-2. Voer uit (in de projectroot):  
-   `npx @opennextjs/cloudflare migrate`  
-   en volg de CLI; los eventuele conflict met de bestaande `wrangler.toml` op (bijv. API-config hernoemen naar `wrangler.api.toml` en deployen met `wrangler deploy -c wrangler.api.toml`).
-3. Zet op Cloudflare (of in Git build environment) o.a.:
+| Variabele | Waarde |
+|-----------|--------|
+| `NEXT_PUBLIC_API_BASE_URL` | URL uit **deel 3.5** (geen trailing slash) |
+| `NEXT_PUBLIC_SITE_URL` | Publieke URL van **deze** Next-worker na eerste deploy (zie 4.3), of je custom domein |
 
-   - `NEXT_PUBLIC_API_BASE_URL` = URL van je **API-Worker** (deel 2.8)
-   - `NEXT_PUBLIC_SITE_URL` = publieke URL van de **Next-site**
+Optioneel: `NEXT_PUBLIC_CONTACT_EMAIL`.
 
-**Let op:** twee Workers (API + Next) = twee deploy-commando’s of twee GitHub Actions / twee projecten in het dashboard.
-
-### Optie B — Eenvoudig: GitHub + Vercel voor Next, Cloudflare alleen voor API (aanbevolen om snel live te gaan)
-
-1. Maak op [vercel.com](https://vercel.com) een project en **Import Git Repository** → kies je GitHub-repo.
-2. Framework: **Next.js** (automatisch).
-3. **Environment variables** (Production):
-
-   - `NEXT_PUBLIC_API_BASE_URL` = Worker-URL uit deel 2.8  
-   - `NEXT_PUBLIC_SITE_URL` = je Vercel-URL of custom domein  
-   - Optioneel: `NEXT_PUBLIC_CONTACT_EMAIL`
-
-4. Deploy. Voeg je Vercel-URL toe aan `ALLOWED_ORIGINS` in `wrangler.toml` en deploy de Worker opnieuw (`npm run worker:deploy`).
-
-Zo blijft Cloudflare verantwoordelijk voor **D1 + API**, en Vercel voor het **Next.js**-frontend (veel teams doen dit zo).
-
----
-
-## Deel 4 — GitHub → automatische deploy (optioneel)
-
-### Cloudflare Workers (API)
-
-- [Workers Builds / Git integration](https://developers.cloudflare.com/workers/ci-cd/): koppel de repo; build commando bijv. `npm ci && npm run worker:deploy` (of alleen deploy als build al in CI zit).
-
-### Vercel (Optie B)
-
-- Koppel repo; elke push naar `main` triggert een nieuwe deployment.
-
----
-
-## Checklist vóór je “live” gaat
-
-- [ ] Geen secrets in Git (alleen `.env.example` als voorbeeld).
-- [ ] `database_id` in `wrangler.toml` is de **productie**-D1.
-- [ ] `d1:migrate:remote` gedraaid en **data** geladen.
-- [ ] `ALLOWED_ORIGINS` bevat de **echte** frontend-URL(s).
-- [ ] `NEXT_PUBLIC_API_BASE_URL` op de frontend = API-Worker-URL (zonder trailing slash).
-- [ ] Privacy: optioneel `NEXT_PUBLIC_CONTACT_EMAIL` gezet.
-
----
-
-## Snelle commando’s (samenvatting)
+### 4.2 Lokaal builden
 
 ```bash
-# GitHub
-git add -A && git commit -m "..." && git push origin main
+npx opennextjs-cloudflare build
+```
 
-# Cloudflare API (na database_id + CORS + data)
-npm run d1:migrate:remote
+Of preview: `npm run preview`.
+
+### 4.3 Deploy Next-worker
+
+```bash
+npm run deploy
+```
+
+(of `npm run cf:deploy` — hetzelfde)
+
+Noteer de URL van de Next-app (Wrangler output), bijv. `https://vieropeenrij.<subdomain>.workers.dev`.
+
+### 4.4 CORS opnieuw
+
+Voeg die **frontend-URL** toe aan `ALLOWED_ORIGINS` in `wrangler.api.toml` en run opnieuw:
+
+```bash
 npm run worker:deploy
 ```
 
-Voor vragen over **OpenNext + bestaande API-worker** in één repo is het handig om de Wrangler-configs te splitsen (`wrangler.toml` voor Next na migrate, `wrangler.api.toml` voor de huidige API) — dat kun je in een vervolgstap doen als je Optie A wilt.
+---
+
+## Deel 5 — GitHub → automatische builds (Workers Builds)
+
+Je kunt **twee** Workers-projecten koppelen aan dezelfde repo (of één pipeline met matrix):
+
+1. **Next-worker** — build: `npm ci && npx opennextjs-cloudflare build`, deploy: `npx wrangler deploy` (gebruikt `wrangler.jsonc`).
+2. **API-worker** — deploy: `npm ci && npm run worker:deploy` (gebruikt `wrangler.api.toml`).
+
+Zie [Cloudflare Workers — CI/CD](https://developers.cloudflare.com/workers/ci-cd/builds/).  
+**Pages** (`*.pages.dev`) is voor deze setup **niet** verplicht: OpenNext publiceert naar **Workers**.
+
+### Cloudflare “Pages”-wizard (als je die al open had)
+
+- Gebruik **geen** lege “static site”-build.
+- Voor **alleen** de Next-app: build bijv. `npm ci && npx opennextjs-cloudflare build` en kies het type dat bij **Workers + Git** hoort, of gebruik **Workers** → **Create** → **Connect Git** i.p.v. klassieke static Pages.
+
+---
+
+## Checklist
+
+- [ ] `database_id` in `wrangler.api.toml` = productie-D1
+- [ ] `d1:migrate:remote` + data op remote D1
+- [ ] API gedeployed; `NEXT_PUBLIC_API_BASE_URL` wijst naar API
+- [ ] Next gedeployed; `NEXT_PUBLIC_SITE_URL` = Next-URL of domein
+- [ ] `ALLOWED_ORIGINS` bevat **beide** relevante frontend-URL(s); API opnieuw gedeployed
+- [ ] Geen `.env` / `.dev.vars` in Git
+
+---
+
+## Snelle commando’s
+
+```bash
+# API
+npm run worker:deploy
+
+# Next (frontend)
+npm run deploy
+```
+
+R2-cache voor OpenNext is optioneel; zie [OpenNext caching](https://opennext.js.org/cloudflare/caching).

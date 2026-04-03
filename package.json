@@ -6,23 +6,29 @@
     "node": ">=20.9.0"
   },
   "scripts": {
-    "dev": "next dev",
     "build": "next build",
+    "dev": "next dev",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "worker:dev": "wrangler dev --port 8787",
-    "worker:deploy": "wrangler deploy",
-    "d1:migrate:local": "wrangler d1 migrations apply vier_op_een_rij_db --local",
-    "d1:migrate:remote": "wrangler d1 migrations apply vier_op_een_rij_db --remote",
+    "worker:dev": "wrangler dev --config wrangler.api.toml --port 8787",
+    "worker:deploy": "wrangler deploy --config wrangler.api.toml",
+    "d1:migrate:local": "wrangler d1 migrations apply vier_op_een_rij_db --local --config wrangler.api.toml",
+    "d1:migrate:remote": "wrangler d1 migrations apply vier_op_een_rij_db --remote --config wrangler.api.toml",
     "d1:seed:local": "python3 worker/scripts/seed-cues-local.py",
     "d1:seed:words:local": "python3 worker/scripts/seed-cues-words-local.py",
     "d1:rebuild:from-words:local": "python3 worker/scripts/rebuild-from-words-local.py",
-    "d1:rebuild:from-csv:local": "python3 worker/scripts/rebuild-from-csv-local.py"
+    "d1:rebuild:from-csv:local": "python3 worker/scripts/rebuild-from-csv-local.py",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.3.0",
+    "@opennextjs/cloudflare": "^1.18.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "framer-motion": "^12.38.0",
@@ -46,6 +52,6 @@
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^3.2.4",
-    "wrangler": "^4.79.0"
+    "wrangler": "^4.80.0"
   }
 }
