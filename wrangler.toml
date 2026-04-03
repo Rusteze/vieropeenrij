@@ -1,0 +1,20 @@
+# Cloudflare Worker + D1. Zie README «Productie» voor deploy-stappen.
+# database_id: lokaal gebruikt Wrangler een placeholder; voor productie vervang je dit
+# door het id uit het Cloudflare-dashboard (D1 → jouw database → UUID).
+name = "vier-op-een-rij-api"
+main = "worker/src/index.ts"
+compatibility_date = "2026-04-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "vier_op_een_rij_db"
+database_id = "local-dev-id"
+migrations_dir = "worker/migrations"
+
+[vars]
+RATE_LIMIT_PER_MINUTE = "120"
+LIVE_RESPONSE_WEIGHT = "1"
+MIN_LIVE_COUNT_FOR_NEW_RESPONSE = "3"
+MIN_UNIQUE_USERS_FOR_NEW_RESPONSE = "2"
+# CORS: exacte browser-origins, komma-gescheiden, geen wildcard. Voeg productie-URL(s) toe, bv. https://jouw-domein.nl
+ALLOWED_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001"
